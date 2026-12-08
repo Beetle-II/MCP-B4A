@@ -13,7 +13,8 @@ Namespace Tools
         <McpServerTool, Description("Compiles a B4A project using B4ABuilder.exe. Returns the full build log and the output APK path on success.")>
         Public Shared Async Function B4aBuild(
             <Description("Full path to the .b4a project file")> projectPath As String,
-            <Description("Build mode: 'release' (default, signed APK), 'debug' (unsigned APK), 'bundle' (signed AAB)")> Optional mode As String = "release"
+            <Description("Build mode: 'release' (default, signed APK), 'debug' (unsigned APK), 'bundle' (signed AAB)")> Optional mode As String = "release",
+            <Description("Build configuration name from the project's BuildN lines (e.g. 'TestServer'). Empty = the first BuildN line")> Optional buildConfiguration As String = ""
         ) As Task(Of String)
             If Not File.Exists(projectPath) Then Return $"Error: File not found: {projectPath}"
             If Not projectPath.EndsWith(".b4a", StringComparison.OrdinalIgnoreCase) Then
@@ -46,6 +47,10 @@ Namespace Tools
             If File.Exists(iniPath) Then iniArg = $" -INI=""{iniPath}"""
 
             Dim args = $"-Task={buildTask} -BaseFolder=""{baseFolder}"" -Project=""{projectFile}"" -Obfuscate=False -ShowWarnings=True{noSignArg}{iniArg}"
+
+            If Not String.IsNullOrWhiteSpace(buildConfiguration) Then
+                args &= $" -Configuration={buildConfiguration.Trim()}"
+            End If
 
             Try
                 Dim psi As New ProcessStartInfo() With {
@@ -100,10 +105,11 @@ Namespace Tools
         Public Shared Async Function B4aBuildAndInstall(
             <Description("Full path to the .b4a project file")> projectPath As String,
             <Description("ADB device serial (optional, uses first device if not specified)")> Optional deviceSerial As String = "",
-            <Description("Build mode: 'release' (default) or 'debug'")> Optional mode As String = "release"
+            <Description("Build mode: 'release' (default) or 'debug'")> Optional mode As String = "release",
+            <Description("Build configuration name from the project's BuildN lines (e.g. 'TestServer'). Empty = the first BuildN line")> Optional buildConfiguration As String = ""
         ) As Task(Of String)
             ' Build
-            Dim buildResult = Await B4aBuild(projectPath, mode)
+            Dim buildResult = Await B4aBuild(projectPath, mode, buildConfiguration)
 
             ' Check for failure (exit code != 0 means "Completed successfully" won't appear)
             If Not buildResult.Contains("Completed successfully") Then
